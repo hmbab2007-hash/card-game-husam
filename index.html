@@ -285,6 +285,8 @@ function relatedness(s){
  const body=normWord(s.replace(/^(?:هل هو|لو (?:هو|كان|طلع|صار))\s+/,''));
  const btoks=body.split(/\s+/).map(normWord);if(body===target||btoks.includes(target))return 3;
  if(synonymHit(target,body,btoks))return 3;
+ const broad=['إنسان','انسان','شخص','حيوان','طير','أكل','طعام','مشروب','مكان','ملابس','أداة','طبيعة','جسم','مركبة'];
+ if(broad.some(w=>btoks.includes(normWord(w))))return categoryHit(body,target)||1;
  const myClusters=CLUSTERS.filter(c=>c.some(w=>normWord(w)===target));
  if(!myClusters.length)return 0;
  const mates=new Set();myClusters.forEach(c=>c.forEach(w=>mates.add(normWord(w))));
