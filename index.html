@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="app-version" content="2026-12-28-noflip">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#141233">
 <title>لعبة البوستر</title><style>
@@ -54,16 +56,16 @@ button:active{transform:scale(.98)}
 .dot.done{background:#2ec4b6;color:#07332e}.dot.now{background:#ffb703;color:#4a3200;box-shadow:0 0 0 4px rgba(255,183,3,.3)}
 .grid{max-width:576px;margin:0 auto;display:grid;gap:8px}
 @media(min-width:640px){.grid{gap:12px}}
-.scene{perspective:900px;aspect-ratio:5/8}
+.scene{aspect-ratio:5/8}
 .grid.many .scene{aspect-ratio:3/4}
-.inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.34,1.3,.5,1)}
-.inner.flip{transform:rotateY(180deg)}
-.inner .back{visibility:hidden;transition:visibility 0s .25s}
-.inner.flip .back{visibility:visible}
-.inner .cover{visibility:visible;transition:visibility 0s .25s}
-.inner.flip .cover{visibility:hidden}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:1.4rem;overflow:hidden;border:4px solid rgba(255,255,255,.8);box-shadow:0 18px 34px rgba(27,23,64,.38)}
-.back{transform:rotateY(180deg)}
+.inner{position:relative;width:100%;height:100%}
+.inner.flip{animation:pop .35s ease}
+.inner .back{display:none}
+.inner.flip .back{display:flex}
+
+.inner.flip .cover{display:none}
+.face{position:absolute;inset:0;border-radius:1.4rem;overflow:hidden;border:4px solid rgba(255,255,255,.8);box-shadow:0 18px 34px rgba(27,23,64,.38)}
+@keyframes pop{0%{transform:scale(.92);opacity:.4}100%{transform:scale(1);opacity:1}}
 .cover::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 2px,transparent 2px 14px)}
 .cover::after{content:"";position:absolute;inset:8px;border:1.5px solid rgba(255,255,255,.45);border-radius:1.05rem}
 .shine{position:absolute;top:-10%;left:8%;width:70%;height:34%;background:radial-gradient(closest-side,rgba(255,255,255,.4),transparent);transform:rotate(-8deg);border-radius:50%}
