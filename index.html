@@ -52,7 +52,7 @@ button:active{transform:scale(.98)}.ghost{background:rgba(255,255,255,.12)}
 <b style="color:#e3b341">💡 اقتراح المشرف شو تقول</b>
 <button id="eyeBtn" type="button" aria-label="إظهار أو إخفاء الاقتراح" style="width:auto;margin:0;padding:8px 14px;font-size:22px;background:rgba(255,255,255,.14);border-radius:12px">🙈</button>
 </div>
-<p id="suggestText" style="margin:10px 0 0;filter:blur(8px);user-select:none">••••••••••••••••</p>
+<p id="suggestText" style="margin:10px 0 0;display:none;visibility:hidden" aria-hidden="true"></p>
 <button id="newSuggest" class="ghost" style="margin-top:12px;padding:12px;font-size:16px">اقتراح ثاني</button>
 </div>
 <div class="ai" style="background:rgba(255,93,115,.10);border-color:rgba(255,93,115,.4)">
@@ -91,7 +91,7 @@ function nextPass(){if(turn>=players.length){show('guess');askAI();suggestVisibl
 $('reveal').onclick=()=>{const w=$('word');if(turn===booster){w.textContent='بوستر 🎭';w.className='word booster';}else{w.textContent=word;w.className='word';}show('show');setTimeout(()=>{turn++;nextPass();},2200);};
 let suggestVisible=false,suggestIdx=-1;
 function newSuggestion(){let i;do{i=Math.floor(Math.random()*SUGGESTIONS.length);}while(i===suggestIdx&&SUGGESTIONS.length>1);suggestIdx=i;$('suggestText').textContent=SUGGESTIONS[i];}
-function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';$('suggestText').style.filter=suggestVisible?'none':'blur(8px)';$('suggestText').style.userSelect=suggestVisible?'auto':'none';}
+function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';const el=$('suggestText');el.style.display=suggestVisible?'block':'none';el.style.visibility=suggestVisible?'visible':'hidden';el.setAttribute('aria-hidden',suggestVisible?'false':'true');}
 $('eyeBtn').onclick=()=>{suggestVisible=!suggestVisible;if(suggestVisible&&suggestIdx<0)newSuggestion();renderEye();};
 $('newSuggest').onclick=()=>{newSuggestion();};
 function isRealQuestion(t){
@@ -99,7 +99,7 @@ function isRealQuestion(t){
  if(s.length<4)return false;
  if(/^(السلام عليكم|سلام|هلا|مرحبا|اهلا|أهلا|صباح|مساء|هه+|ها ها|ضحك|يلا|تمام|اوكي|طيب|ماشي|شكرا|يسلمو|كفو|واو|يا زلمة|يا شباب|استنى|استنوا|اسكت|هدوء)\b/.test(s)&&!/[؟?]/.test(s))return false;
  const starts=/^(هل|عندك|عندكم|كيف|شو|وين|إمتى|امتى|متى|ليه|ليش|مين|بينفع|بينأكل|بينشرب|بيتاكل|بيتشرب|بتشوفه|بتستخدمه|بتحطه|فيه|في|لو|إذا|اذا|ممكن|قديش|كم|أي|اي|شكله|لونه|حجمه|ريحته|طعمه|صوته)\b/.test(s);
- const topic=/(الشيء|الشي|الاشي|الإشي|بينأكل|بينشرب|أكل|شرب|مطبخ|بيت|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|مكان|لون|شكل|صوت|طعم|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|يوم|مناسبات|إيد|يد|مي|ماء|ضاع|سعر|ثمن)/.test(s);
+ const topic=/(الشيء|الشي|الاشي|الإشي|شيء|اشي|إشي|بينأكل|بينشرب|أكل|شرب|مطبخ|بيت|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|مكان|لون|شكل|صوت|طعم|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|يوم|مناسبات|إيد|يد|مي|ماء|ضاع|سعر|ثمن)/.test(s);
  return starts&&(topic||s.split(/\s+/).length>=3)||(/[؟?]/.test(s)&&topic);
 }
 function judgeSpeech(t){
