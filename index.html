@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141a3d">
+<title>لعبة البطاقات الثلاث</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,"Segoe UI",Tahoma,sans-serif;background:linear-gradient(160deg,#141a3d,#2a1a5e 60%,#0b1026);color:#fff;min-height:100dvh;padding:20px 16px 40px}
+.wrap{max-width:560px;margin:0 auto}h1{text-align:center;font-size:30px;margin:10px 0 4px}.sub{text-align:center;opacity:.8;margin:0 0 22px}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:20px;backdrop-filter:blur(12px)}
+label{display:block;margin:14px 0 6px;font-weight:600}select,input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:#fff;font-size:17px}
+button{width:100%;padding:16px;border:0;border-radius:14px;font-size:19px;font-weight:700;background:linear-gradient(90deg,#6d4bd8,#22d3ee);color:#fff;margin-top:18px;cursor:pointer}
+button:active{transform:scale(.98)}.ghost{background:rgba(255,255,255,.12)}
+.big{text-align:center;font-size:26px;font-weight:800;margin:14px 0}.word{text-align:center;font-size:52px;font-weight:900;color:#e3b341;margin:26px 0}
+.booster{color:#ff5d73}.center{text-align:center}.muted{opacity:.75}.hide{display:none}
+.ai{background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);border-radius:16px;padding:16px;margin-top:16px;line-height:1.8}
+.ai b{color:#22d3ee}.progress{text-align:center;opacity:.8;margin-bottom:8px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>🃏 لعبة البطاقات</h1><p class="sub">بوستر واحد بينكم… والباقي نفس الشيء!</p>
+
+<section id="setup" class="card">
+<label>عدد اللاعبين</label>
+<select id="count"></select>
+<div id="names"></div>
+<button id="start">ابدأ الجولة</button>
+<p class="muted center">المشرف الذكي بيختار الشيء وبيسأل أسئلة التخمين. بلا مفتاح وبلا تسجيل دخول.</p>
+</section>
+
+<section id="pass" class="card hide">
+<p class="progress" id="prog"></p>
+<p class="big" id="passName"></p>
+<p class="center muted">سلّم الجوال لهاللاعب، وما حدا يطلّع!</p>
+<button id="reveal">اكشف بطاقتي</button>
+</section>
+
+<section id="show" class="card hide">
+<p class="center muted">بطاقتك هي:</p>
+<p class="word" id="word"></p>
+<p class="center muted">بتنسكر لحالها… احفظها منيح!</p>
+</section>
+
+<section id="guess" class="card hide">
+<p class="big">🎭 وقت الأسئلة والتخمين</p>
+<div class="ai" id="aiBox"></div>
+<button id="moreQ" class="ghost">سؤال ثاني من المشرف</button>
+<button id="revealAll">اكشفوا الحقيقة</button>
+</section>
+
+<section id="result" class="card hide">
+<p class="big" id="resultTitle"></p>
+<div class="ai" id="resultAi"></div>
+<button id="again">جولة جديدة</button>
+</section>
+</div>
+<script>
+const WORDS=["ملوخية", "منسف", "مقلوبة", "مسخن", "فلافل", "حمص", "فول", "شاورما", "بيتزا", "برجر", "كنافة", "بقلاوة", "معمول", "قطايف", "هريسة", "رز", "معكرونة", "شوربة", "سلطة", "جبنة", "لبنة", "زيتون", "بيض", "عسل", "تمر", "خبز", "كعك", "بسكويت", "شوكولاتة", "آيس كريم", "بطاطا مقلية", "دجاج مشوي", "سمك", "كباب", "محشي", "ورق عنب", "فتة", "تبولة", "مجدرة", "صيادية", "قدرة", "أوزي", "برياني", "سوشي", "نودلز", "بان كيك", "وافل", "كرواسون", "دونات", "فشار", "مكسرات", "زعتر", "دبس", "مربى", "زبدة", "قشطة", "قهوة", "شاي", "عصير برتقال", "ليموناضة", "ماء", "حليب", "كاكاو", "سحلب", "تمر هندي", "جلاب", "عرقسوس", "خروب", "كركديه", "يانسون", "بابونج", "زنجبيل", "قرفة", "ميلك شيك", "سموثي", "صودا", "كولا", "خيار", "بندورة", "بصل", "ثوم", "بطاطا", "جزر", "خس", "بقدونس", "ليمون", "برتقال", "تفاح", "موز", "عنب", "بطيخ", "شمام", "فراولة", "كرز", "خوخ", "مشمش", "تين", "رمان", "مانجو", "أناناس", "كيوي", "أفوكادو", "باذنجان", "كوسا", "فلفل", "قرنبيط", "ملفوف", "سبانخ", "بامية", "فاصوليا", "بازيلا", "ذرة", "فطر", "جوز", "لوز", "فستق", "بندق", "كستناء", "خضار", "فواكه", "بنت", "شاب", "طفل", "جدة", "جد", "زوجة", "زوج", "حماة", "عريس", "عروس", "جار", "صديق", "معلم", "طبيب", "ممرض", "رسام", "مغني", "ممثل", "شاعر", "كاتب", "مهندس", "نجار", "حداد", "خباز", "حلاق", "سائق", "شرطي", "مزارع", "صياد", "بائع", "مدير", "طالب", "لاعب كرة", "حارس مرمى", "حكم", "مصور", "طباخ", "خياط", "كهربائي", "سباك", "دهان", "بنّاء", "عامل نظافة", "ساعي بريد", "أمين مكتبة", "رجل إطفاء", "توأم", "ضيف", "صابونة", "بلاط", "شبشب", "منشفة", "فرشاة أسنان", "معجون أسنان", "مرآة", "مشط", "مقص", "إبرة", "خيط", "زر", "مفتاح", "قفل", "باب", "شباك", "ستارة", "سجادة", "كنبة", "طاولة", "كرسي", "سرير", "مخدة", "بطانية", "لمبة", "شمعة", "منبه", "هاتف", "تلفزيون", "ثلاجة", "غسالة", "فرن", "ميكروويف", "مكنسة", "سطل", "ممسحة", "صحن", "ملعقة", "شوكة", "سكين", "كوب", "إبريق", "طنجرة", "مقلاة", "محفظة", "شنطة", "نظارة", "مظلة", "عطر", "كريم", "شامبو", "مناديل", "ورق", "قلم", "دفتر", "كتاب", "مسطرة", "ممحاة", "لاصق", "بطارية", "شاحن", "سماعات", "كاميرا", "لابتوب", "ريموت", "مروحة", "مكيف", "دفاية", "سخان", "خلاط", "عصارة", "ميزان", "مسمار", "مطرقة", "مفك", "منشار", "سلم", "حبل", "صندوق", "كيس", "زجاجة", "علبة", "برطمان", "فنجان", "صينية", "ساعة حائط", "قطة", "كلب", "حصان", "بقرة", "خروف", "ماعز", "دجاجة", "بطة", "أرنب", "فأر", "ناموسة", "ذبابة", "نحلة", "فراشة", "عنكبوت", "نملة", "صرصور", "حمامة", "عصفور", "بومة", "صقر", "سمكة", "قرش", "حوت", "دولفين", "سلحفاة", "ضفدع", "ثعبان", "أسد", "نمر", "فيل", "زرافة", "قرد", "دب", "ذئب", "ثعلب", "غزال", "جمل", "حمار", "ديك", "إوزة", "بطريق", "كنغر", "باندا", "بحر", "نهر", "جبل", "صحراء", "غابة", "حديقة", "شاطئ", "جزيرة", "مطر", "ثلج", "شمس", "قمر", "نجمة", "غيمة", "ريح", "برق", "رعد", "قوس قزح", "شجرة", "وردة", "عشب", "حجر", "رمل", "سوق", "مدرسة", "جامعة", "مستشفى", "صيدلية", "مخبز", "مطعم", "مقهى", "مكتبة", "مسجد", "كنيسة", "ملعب", "سينما", "مسرح", "متحف", "حديقة حيوان", "مطار", "محطة", "ميناء", "جسر", "شارع", "حي", "قرية", "مدينة", "مزرعة", "بئر", "كهف", "شلال", "بحيرة", "بركان", "قميص", "بنطلون", "فستان", "عباية", "حجاب", "قبعة", "حذاء", "جوارب", "قفازات", "وشاح", "جاكيت", "بيجاما", "بدلة", "ربطة عنق", "خاتم", "سوار", "عقد", "حزام", "شعر", "عين", "أنف", "أذن", "فم", "يد", "قدم", "قلب", "دماغ", "أسنان", "لحية", "شارب", "سيارة", "باص", "قطار", "طيارة", "سفينة", "قارب", "دراجة", "دراجة نارية", "شاحنة", "إشارة مرور", "رصيف", "كراج", "بنزين", "عجل", "مقود", "خوذة", "خيمة", "شبكة صيد", "صنارة", "كرة", "مضرب", "صافرة", "ميدالية", "كأس", "علم", "بالون", "طائرة ورقية", "أرجوحة", "زحليقة", "دوامة", "عيد ميلاد", "عرس", "خطبة", "تخرج", "هدية", "دعوة", "صورة", "أغنية", "رقصة", "ضحكة", "نوم", "حلم", "كابوس", "قيلولة", "فطور", "عشاء", "سحور", "إفطار", "رحلة", "نزهة", "تخييم", "صيد", "سباحة", "كرة قدم", "شطرنج", "ورق لعب", "دومينو", "لغز", "قصة", "نكتة", "سر", "وعد", "رسالة", "مكالمة", "اجتماع", "امتحان", "واجب", "إجازة", "راتب", "فاتورة", "دين", "خصم", "طابور", "زحمة", "موعد", "تأخير", "مفاجأة", "three-cards-deck-v1", "string"];
+const QUESTIONS=["بينأكل ولا بينشرب؟","بيتلبس ولا بينحمل بالإيد؟","موجود بالمطبخ ولا برا البيت؟","أكبر من كف الإيد ولا أصغر؟","بيستعمل كل يوم ولا بالمناسبات؟","إله ريحة حلوة؟","بيتحرك لحاله ولا ساكن؟","لو ضاع منك، بتزعل عليه؟","بينحط بالجيبة؟","صوته عالي ولا هادي؟","بيخوف ولا بيضحك؟","غالي ولا رخيص؟","بتشوفه بالنهار ولا بالليل أكثر؟","ناعم ولا خشن؟","بيتبلل بالمي ولا بيخرب؟"];
+const COMMENTS=["ركزوا على اللي بيجاوب بسرعة زيادة… غالبًا هو البوستر!","اللي بيضحك قبل ما يجاوب مشبوه رسميًا.","سؤال واحد ذكي بيكشف البوستر، فكروا منيح.","البوستر بينكم وعم يمثل ببراعة… أو هيك مفكر حاله."];
+let deck=JSON.parse(localStorage.getItem('cg-deck')||'[]');
+function drawWord(){if(!deck.length){deck=[...WORDS];for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}}const w=deck.pop();localStorage.setItem('cg-deck',JSON.stringify(deck));return w;}
+const $=id=>document.getElementById(id);
+const count=$('count');for(let i=3;i<=20;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' لاعبين';if(i===3)o.selected=true;count.appendChild(o);}
+function renderNames(){const n=+count.value;$('names').innerHTML='';for(let i=0;i<n;i++){const l=document.createElement('label');l.textContent='اسم اللاعب '+(i+1)+' (اختياري)';const inp=document.createElement('input');inp.placeholder='لاعب '+(i+1);inp.className='pname';$('names').append(l,inp);}}
+count.onchange=renderNames;renderNames();
+let players=[],booster=0,word='',turn=0,usedQ=[];
+function show(id){['setup','pass','show','guess','result'].forEach(s=>$(s).classList.toggle('hide',s!==id));window.scrollTo(0,0);}
+function askAI(){let q;do{q=QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)];}while(usedQ.includes(q)&&usedQ.length<QUESTIONS.length);usedQ.push(q);const c=COMMENTS[Math.floor(Math.random()*COMMENTS.length)];$('aiBox').innerHTML='<b>المشرف الذكي:</b> اسألوا بعض: '+q+'<br>'+c;}
+$('start').onclick=()=>{players=[...document.querySelectorAll('.pname')].map((e,i)=>e.value.trim()||('لاعب '+(i+1)));booster=Math.floor(Math.random()*players.length);word=drawWord();turn=0;usedQ=[];nextPass();};
+function nextPass(){if(turn>=players.length){show('guess');askAI();return;}$('prog').textContent='لاعب '+(turn+1)+' من '+players.length;$('passName').textContent='دور '+players[turn];show('pass');}
+$('reveal').onclick=()=>{const w=$('word');if(turn===booster){w.textContent='بوستر 🎭';w.className='word booster';}else{w.textContent=word;w.className='word';}show('show');setTimeout(()=>{turn++;nextPass();},2200);};
+$('moreQ').onclick=askAI;
+$('revealAll').onclick=()=>{$('resultTitle').textContent='الشيء كان: '+word;$('resultAi').innerHTML='<b>المشرف الذكي:</b> البوستر هو '+players[booster]+'! والباقي كلهم كان معهم «'+word+'». اللي خمّن صح بيستاهل تصفيق، والبوستر بيستاهل تحقيق.';show('result');};
+$('again').onclick=()=>show('setup');
+</script></body></html>
