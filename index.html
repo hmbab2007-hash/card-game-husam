@@ -311,10 +311,10 @@ if(score>=3)return{kind:'ok',msg:'قربت شوية! سؤالك ينفع، جر�
 if(score>=1)return{kind:'ok',msg:'قربت شوية! في منطق بسؤالك، اسأل عن صفة أوضح بالشيء وبتقرب 💪'};
 return{kind:'bad',msg:'بعيد شوية هالمرة، عادي! جرّب سؤال عن طبيعة الشيء أو وين بينشاف وبتقرب 😊'};}
 function emojiBurst(e){for(let i=0;i<12;i++){const d=document.createElement('div');d.className='emojiRain';d.textContent=e;d.style.left=(38+Math.random()*24)+'vw';d.style.setProperty('--dx',((Math.random()*16-8))+'vw');d.style.setProperty('--dx2',((Math.random()*30-15))+'vw');d.style.fontSize=(30+Math.random()*22)+'px';d.style.animationDelay=(Math.random()*0.35)+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),3400);}}
-function showVerdict(raw){const t=extractFirstQuestion(raw),v=judgeSpeech(t),box=$('verdict');box.classList.remove('hide');
-if(!v){box.classList.add('hide');return;}
-box.style.background=v.kind==='great'?'rgba(46,196,182,.20)':v.kind==='bad'?'rgba(255,93,93,.20)':'rgba(255,183,3,.20)';
-$('verdictMsg').textContent=v.msg;$('verdictAbout').textContent='عن سؤالك: «'+t+'»';$('micText').textContent='سؤالك: «'+t+'»';if(v.emoji)emojiBurst(v.emoji);}
+function renderVerdict(t,v){const box=$('verdict');box.classList.remove('hide');box.style.background=v.kind==='great'?'rgba(46,196,182,.20)':v.kind==='bad'?'rgba(255,93,93,.20)':'rgba(255,183,3,.20)';$('verdictMsg').textContent=v.msg;$('verdictAbout').textContent='عن سؤالك: «'+t+'»';$('micText').textContent='سؤالك: «'+t+'»';if(v.emoji)emojiBurst(v.emoji);}
+async function showVerdict(raw){const t=extractFirstQuestion(raw);if(!t)return;const box=$('verdict');box.classList.remove('hide');$('verdictMsg').textContent='سمعتك، عم بقيّم سؤالك…';$('verdictAbout').textContent='عن سؤالك: «'+t+'»';
+try{const r=await fetch('/api/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word,question:t})});if(!r.ok)throw 0;const v=await r.json();renderVerdict(t,v);}
+catch(e){const v=judgeSpeech(t);if(v)renderVerdict(t,v);}}
 let recog=null,listening=false,wantMic=false,restartTimer=null;
 function micError(e){const map={'not-allowed':'ما انعطى إذن المايك. فعّله من إعدادات المتصفح للموقع وجرّب مرة ثانية.','service-not-allowed':'المتصفح منع خدمة الصوت. جرّب Chrome أو فعّل إذن المايك.','audio-capture':'ما في مايك متاح على الجهاز.','network':'خدمة التعرف الصوتي بدها إنترنت، تأكد من الاتصال.','no-speech':'ما سمعت كلام واضح، قرّب من الجوال واحكي سؤالك.','aborted':'وقف الاستماع، اكبس شغّل المايك مرة ثانية.'};return map[e]||('صار خطأ بالمايك ('+e+')، جرّب مرة ثانية.');}
 $('micBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
