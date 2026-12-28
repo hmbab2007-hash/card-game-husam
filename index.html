@@ -270,6 +270,14 @@ function synonymHit(target,body,tokens){
  for(const g of SYNONYMS){const gn=g.map(normWord);if(!gn.includes(target))continue;
   for(const w of gn){if(w&&w!==target&&(tokens.includes(w)||body.includes(w)))return true;}}
  return false;}
+const CATEGORY_WORDS=[["خياطة","قماش","ملابس"],["مدرسة","دراسة","ورق","كتابة"],["أكل","طعام","أكلة","وجبة","مطبخ"],["مشروب","شرب","شراب"],["خضار","فواكه","نبات","أكل"],["إنسان","انسان","شخص","بني آدم","بشر","واحد منا","حدا","شخصية"],["بيت","منزل","غرفة","أثاث","أداة"],["أداة","جهاز","إلكتروني","كهربا"],["أداة","تصليح","عدة","ورشة"],["حيوان","طير","كائن","مخلوق"],["طبيعة","مكان","برا","منظر"],["مكان","مبنى","محل"],["ملابس","لبس","ينلبس","بيتلبس"],["جسم","عضو","وجه"],["مركبة","مواصلات","نقل","بيتحرك"],["لعب","لعبة","رياضة","ترفيه"],["مناسبة","احتفال","حدث","يوم"]];
+function categoryHit(s,target){
+ const idxs=[];CLUSTERS.forEach((c,i)=>{if(c.some(w=>normWord(w)===target))idxs.push(i);});
+ for(const i of idxs){for(const w of (CATEGORY_WORDS[i]||[])){if(s.includes(normWord(w)))return 1;}}
+ // عبارات منطقية قريبة من حياة الشيء
+ if(idxs.includes(5)&&/(معي|معنا|كل يوم|بنشوفه|نشوفه|بيعيش|بيحكي|بيضحك|قريب مني|حوالينا|مع الصحاب|بالبيت)/.test(s))return 2;
+ if(/(موجود|بينشاف|بنشوفه|قريب|حوالينا|كل يوم|معي|معنا)/.test(s))return 1;
+ return 0;}
 function smartSuggestions(){const target=normWord(word);const idx=CLUSTERS.findIndex(c=>c.some(w=>normWord(w)===target));const base=idx>=0?SMART_SUGGESTIONS[idx]:[];return [...base,...SUGGESTIONS];}
 function normWord(w){return (w||'').replace(/[ً-ٰٟ]/g,'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/^ال/,'').trim();}
 function relatedness(s){
@@ -283,22 +291,23 @@ function relatedness(s){
  const tokens=btoks.filter(Boolean);
  const joined=tokens.join(' ');
  for(const m of mates){if(m&&m!==target&&(tokens.includes(m)||joined.includes(m)))return 2;}
- return 0;}
+ return categoryHit(body,target);}
 function judgeSpeech(t){const s=extractFirstQuestion(t),words=s.split(/\s+/).filter(Boolean);if(!s)return null;
 const funny=/(ههه|ضحك|مضحك|نكتة|مسخرة|يا زلمة|مجنون|خربان)/.test(s);
 const rel=relatedness(s);
-if(rel===3)return{kind:'great',emoji:'🔥',msg:'واو، كفو عليك! خمّنت الشيء نفسه تقريبًا، اقتراحك ممتاز 🔥'};
-if(rel===2)return{kind:'great',emoji:'🔥',msg:'واو، كفو عليك! سؤالك قريب كثير من الشيء وعلاقته فيه قوية، اقتراحك ممتاز 🔥'};
+if(rel===3)return{kind:'great',emoji:'🔥',msg:'قوي جدًا! واو، كفو عليك! خمّنت الشيء نفسه تقريبًا 🔥'};
+if(rel===2)return{kind:'great',msg:'قريب! سؤالك إله علاقة قوية بالشيء، كمّل هيك وبتوصله 👏'};
+if(rel===1)return{kind:'ok',msg:'قربت شوية! سؤالك ينفع وبالاتجاه الصح، زوّد عليه شوية وبتقرب أكثر 💪'};
 const specific=(s.match(/(بينأكل|بينشرب|مطبخ|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|صوت|لون|شكل|موجود|صحراء|بحر|برا|جوا|قريب|بعيد|مكان|ضاع|مناسبات|كل يوم)/g)||[]).length;
 const choice=/(ولا|أكثر|اكثر)/.test(s);
 const vague=/(يمكن|مش عارف|ما بعرف|هيك|شيء|اشي|إشي|تمام|عادي)/.test(s);
 let score=specific*2+(choice?2:0)+(words.length>=8?1:0)-(vague?3:0);
 if(funny&&score>=3)return{kind:'funny',emoji:'😂',msg:'ههههه اقتراحك مضحك 😂'};
-if(score>=7)return{kind:'great',emoji:'🔥',msg:'واو، كفو عليك! اقتراحك ممتاز وقوي كثير 🔥'};
-if(score>=5)return{kind:'great',msg:'اقتراحك قوي ومنيح 👏'};
-if(score>=3)return{kind:'ok',msg:'اقتراحك عادي، بيمرّ بس جرّب تخليه أدق شوي'};
-if(score>=1)return{kind:'bad',msg:'اقتراحك ضعيف… اسأل عن صفة واضحة بالشيء 😅'};
-return{kind:'bad',emoji:'🤡',msg:'اقتراحك تافه كثير… ركّز واسأل سؤال أوضح 🤡'};}
+if(score>=7)return{kind:'great',emoji:'🔥',msg:'قوي جدًا! واو، كفو عليك! سؤالك ذكي ومحدد 🔥'};
+if(score>=5)return{kind:'great',msg:'قريب! سؤالك قوي ومنيح، كمّل 👏'};
+if(score>=3)return{kind:'ok',msg:'قربت شوية! سؤالك ينفع، جرّب تخليه أدق وبتقرب أكثر 💪'};
+if(score>=1)return{kind:'ok',msg:'قربت شوية! في منطق بسؤالك، اسأل عن صفة أوضح بالشيء وبتقرب 💪'};
+return{kind:'bad',msg:'بعيد شوية هالمرة، عادي! جرّب سؤال عن طبيعة الشيء أو وين بينشاف وبتقرب 😊'};}
 function emojiBurst(e){for(let i=0;i<12;i++){const d=document.createElement('div');d.className='emojiRain';d.textContent=e;d.style.left=(38+Math.random()*24)+'vw';d.style.setProperty('--dx',((Math.random()*16-8))+'vw');d.style.setProperty('--dx2',((Math.random()*30-15))+'vw');d.style.fontSize=(30+Math.random()*22)+'px';d.style.animationDelay=(Math.random()*0.35)+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),3400);}}
 function showVerdict(raw){const t=extractFirstQuestion(raw),v=judgeSpeech(t),box=$('verdict');box.classList.remove('hide');
 if(!v){box.classList.add('hide');return;}
