@@ -188,9 +188,9 @@ function isRealQuestion(t){return !!extractFirstQuestion(t);}
 function judgeSpeech(t){const s=extractFirstQuestion(t),words=s.split(/\s+/).filter(Boolean);if(!s)return null;
 const funny=/(ههه|ضحك|مضحك|نكتة|مسخرة|يا زلمة|مجنون|خربان)/.test(s);
 const specific=(s.match(/(بينأكل|بينشرب|مطبخ|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|صوت|لون|شكل|موجود|صحراء|بحر|برا|جوا|قريب|بعيد|مكان|ضاع|مناسبات|كل يوم)/g)||[]).length;
-const choice=/(ولا|أو|ام لا|أم لا|أكثر|اكثر)/.test(s);
+const choice=/(ولا|أكثر|اكثر)/.test(s);
 const vague=/(يمكن|مش عارف|ما بعرف|هيك|شيء|اشي|إشي|تمام|عادي)/.test(s);
-let score=specific*2+(choice?2:0)+(words.length>=6?1:0)-(vague?3:0);
+let score=specific*2+(choice?2:0)+(words.length>=8?1:0)-(vague?3:0);
 if(funny&&score>=3)return{kind:'funny',emoji:'😂',msg:'ههههه اقتراحك مضحك 😂'};
 if(score>=7)return{kind:'great',emoji:'🔥',msg:'واو، كفو عليك! اقتراحك ممتاز وقوي كثير 🔥'};
 if(score>=5)return{kind:'great',msg:'اقتراحك قوي ومنيح 👏'};
