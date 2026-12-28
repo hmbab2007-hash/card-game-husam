@@ -94,8 +94,17 @@ function newSuggestion(){let i;do{i=Math.floor(Math.random()*SUGGESTIONS.length)
 function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';$('suggestText').style.filter=suggestVisible?'none':'blur(8px)';$('suggestText').style.userSelect=suggestVisible?'auto':'none';}
 $('eyeBtn').onclick=()=>{suggestVisible=!suggestVisible;if(suggestVisible&&suggestIdx<0)newSuggestion();renderEye();};
 $('newSuggest').onclick=()=>{newSuggestion();};
+function isRealQuestion(t){
+ const s=(t||'').trim().replace(/[ً-ٰٟ]/g,'');
+ if(s.length<4)return false;
+ if(/^(السلام عليكم|سلام|هلا|مرحبا|اهلا|أهلا|صباح|مساء|هه+|ها ها|ضحك|يلا|تمام|اوكي|طيب|ماشي|شكرا|يسلمو|كفو|واو|يا زلمة|يا شباب|استنى|استنوا|اسكت|هدوء)\b/.test(s)&&!/[؟?]/.test(s))return false;
+ const starts=/^(هل|عندك|عندكم|كيف|شو|وين|إمتى|امتى|متى|ليه|ليش|مين|بينفع|بينأكل|بينشرب|بيتاكل|بيتشرب|بتشوفه|بتستخدمه|بتحطه|فيه|في|لو|إذا|اذا|ممكن|قديش|كم|أي|اي|شكله|لونه|حجمه|ريحته|طعمه|صوته)\b/.test(s);
+ const topic=/(الشيء|الشي|الاشي|الإشي|بينأكل|بينشرب|أكل|شرب|مطبخ|بيت|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|مكان|لون|شكل|صوت|طعم|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|يوم|مناسبات|إيد|يد|مي|ماء|ضاع|سعر|ثمن)/.test(s);
+ return starts&&(topic||s.split(/\s+/).length>=3)||(/[؟?]/.test(s)&&topic);
+}
 function judgeSpeech(t){
  const s=(t||'').trim();const words=s.split(/\s+/).filter(Boolean);
+ if(!isRealQuestion(s))return null;
  let score=0;
  if(words.length>=5)score+=2;else if(words.length>=3)score+=1;
  if(/[؟?]/.test(s)||/^(شو|هل|وين|متى|كيف|ليش|مين|بين|بيت|لو)\b/.test(s))score+=2;
@@ -111,7 +120,7 @@ $('micBtn').onclick=()=>{
  if(listening&&recog){recog.stop();return;}
  recog=new SR();recog.lang='ar-SA';recog.interimResults=true;recog.continuous=false;
  recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… احكي هلقيت (اكبس للإيقاف)';$('micVerdict').textContent='';};
- recog.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('micText').textContent='سمعتك بتقول: «'+t+'»';if(e.results[e.results.length-1].isFinal){const v=judgeSpeech(t);$('micVerdict').textContent='المشرف الذكي: '+v.msg;$('micVerdict').style.color=v.ok?'#7CFC9B':'#ff8fa0';}};
+ recog.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('micText').textContent='سمعتك بتقول: «'+t+'»';if(e.results[e.results.length-1].isFinal){const v=judgeSpeech(t);if(!v){$('micVerdict').textContent='المشرف الذكي: بنتظر سؤالكم عن الشيء… 🎧';$('micVerdict').style.color='#cfd6ff';}else{$('micVerdict').textContent='المشرف الذكي: '+v.msg;$('micVerdict').style.color=v.ok?'#7CFC9B':'#ff8fa0';}}};
  recog.onerror=e=>{$('micVerdict').textContent=e.error==='not-allowed'?'ما انعطى إذن المايك. فعّله من إعدادات المتصفح وجرّب مرة ثانية.':'صار خطأ بالمايك ('+e.error+')، جرّب مرة ثانية.';};
  recog.onend=()=>{listening=false;$('micBtn').textContent='🎙️ شغّل المايك واحكي';};
  recog.start();
