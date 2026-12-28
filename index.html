@@ -125,16 +125,16 @@ button:active{transform:scale(.98)}
 </section>
 
 <section id="guess" class="hide"><div class="col">
-<div class="glass" style="text-align:center;padding:14px"><div style="font-size:19px;font-weight:900">🎙️ اسأل بصيغة: هل هو...؟</div><div class="hint" style="font-size:12px">بس سؤال يبدأ بـ«هل هو» بينسمع وبيتقيّم، وكل الباقي بينحذف</div></div>
+<div class="glass" style="text-align:center;padding:14px"><div style="font-size:19px;font-weight:900">🎙️ اسأل بصيغة: هل هو...؟ أو لو...؟</div><div class="hint" style="font-size:12px">بس سؤال يبدأ بـ«هل هو» أو «لو» بينسمع وبيتقيّم، وكل الباقي بينحذف</div></div>
 <div class="glass discuss">
 <div class="row"><button class="eye" id="eyeBtn" aria-label="إظهار أو إخفاء الاقتراح">🙈</button>
 <div><div style="font-size:14px;font-weight:900">مش عارف شو تحكي؟</div><div class="hint" style="font-size:12px">افتح العين وشوف اقتراح المشرف</div></div>
 <button class="mic btn-teal" id="micBtn">🎙️ شغّل المايك</button></div>
 <div class="sugg hide" id="suggBox"><div class="t">قول هيك:</div><div class="x" id="suggestText"></div><button class="smallchip" id="newSuggest">اقتراح ثاني</button></div>
-<p class="hint" style="font-size:12px;margin-top:10px">بس سؤال يبدأ بـ«هل هو» بينسمع وبيتقيّم، وكل الباقي بينحذف.</p>
+<p class="hint" style="font-size:12px;margin-top:10px">بس سؤال يبدأ بـ«هل هو» أو «لو» بينسمع وبيتقيّم، وكل الباقي بينحذف.</p>
 <div class="status" id="micStatus"></div><div class="heard" id="micText"></div>
 <div class="verdict hide" id="verdict"><div class="m" id="verdictMsg"></div><div class="a" id="verdictAbout"></div></div>
-<div class="manual"><input type="text" id="manualQ" placeholder="اكتب: هل هو...؟"><button id="manualBtn" disabled>قيّم سؤالي</button></div>
+<div class="manual"><input type="text" id="manualQ" placeholder="اكتب: هل هو...؟ أو لو...؟"><button id="manualBtn" disabled>قيّم سؤالي</button></div>
 </div>
 <div class="grid" id="gridSmall" style="max-width:448px;width:100%"></div>
 </div><div class="footer"><div class="in"><button class="bigbtn btn-danger" id="revealAll">اكشفوا الحقيقة</button><button class="glassbtn" id="newGame1">لعبة جديدة</button></div></div></section>
@@ -189,7 +189,7 @@ function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';$('
 $('eyeBtn').onclick=()=>{suggestVisible=!suggestVisible;renderEye();};
 $('newSuggest').onclick=newSuggestion;
 function normalizeSpeech(t){return (t||'').trim().replace(/[ً-ٰٟ]/g,'').replace(/[؟?.,،!]/g,' ').replace(/\s+/g,' ').trim();}
-function extractFirstQuestion(t){const s=normalizeSpeech(t);const m=s.match(/هل هو\s+.+/);return m?m[0].trim():'';}
+function extractFirstQuestion(t){const s=normalizeSpeech(t);const m=s.match(/(?:هل\s*(?:هو|هوا|هي|هوه)|هلهو)\s+.+|لو\s+(?:هو|كان|طلع|صار)\s+.+/);if(!m)return '';return m[0].trim().replace(/^(?:هل\s*(?:هوا|هي|هوه)|هلهو)\s+/,'هل هو ');}
 function isRealQuestion(t){return !!extractFirstQuestion(t);}
 const CLUSTERS=[
 ["خيط","إبرة","مقص","زر","قميص","بنطلون","فستان","خياط","قماش","دبوس"],
@@ -231,7 +231,7 @@ function smartSuggestions(){const target=normWord(word);const idx=CLUSTERS.findI
 function normWord(w){return (w||'').replace(/[ً-ٰٟ]/g,'').replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/^ال/,'').trim();}
 function relatedness(s){
  const target=normWord(word);if(!target)return 0;
- const body=normWord(s.replace(/^هل هو\s+/,''));
+ const body=normWord(s.replace(/^(?:هل هو|لو (?:هو|كان|طلع|صار))\s+/,''));
  const btoks=body.split(/\s+/).map(normWord);if(body===target||btoks.includes(target))return 3;
  const myClusters=CLUSTERS.filter(c=>c.some(w=>normWord(w)===target));
  if(!myClusters.length)return 0;
@@ -266,16 +266,20 @@ $('micBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechR
 if(!SR){$('micStatus').textContent='المتصفح هاد ما بيدعم التعرف الصوتي. جرّب Chrome، وسفاري دعمه محدود.';return;}
 if(wantMic){wantMic=false;clearTimeout(restartTimer);try{recog&&recog.stop();}catch(_){}return;}
 wantMic=true;startMic(SR);};
+let pendingQ='',pendingTimer=null,pendingSince=0,lastJudged='',lastJudgedAt=0;
+function judgeNow(q){clearTimeout(pendingTimer);pendingQ='';pendingSince=0;const now=Date.now();if(q===lastJudged&&now-lastJudgedAt<4000)return;lastJudged=q;lastJudgedAt=now;showVerdict(q);$('micStatus').textContent='سمعت سؤالك وقيّمته، ولسا عم بسمع اللي بعده…';}
+function hearQuestion(q){if(!q)return;if(q!==pendingQ){if(!pendingQ)pendingSince=Date.now();pendingQ=q;}
+$('micText').textContent='سمعتك، عم بقيّم سؤالك… «'+q+'»';$('micStatus').textContent='سمعتك، عم بقيّم سؤالك…';
+clearTimeout(pendingTimer);const wait=Math.max(0,Math.min(900,3500-(Date.now()-pendingSince)));pendingTimer=setTimeout(()=>{if(pendingQ)judgeNow(pendingQ);},wait);}
 function startMic(SR){recog=new SR();recog.lang='ar-JO';recog.interimResults=true;recog.continuous=true;recog.maxAlternatives=1;
-recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… وقّف';$('micBtn').className='mic btn-danger';$('micStatus').textContent='المشرف عم يسمع… اسأل: هل هو...؟';};
+recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… وقّف';$('micBtn').className='mic btn-danger';$('micStatus').textContent='المشرف عم يسمع… اسأل: هل هو...؟ أو لو...؟';};
 recog.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript.trim();
-if(!r.isFinal){if(t)$('micText').textContent='عم بسمع…';continue;}
 const q=extractFirstQuestion(t);
-if(isRealQuestion(q)){showVerdict(q);$('micStatus').textContent='سمعت سؤالك وقيّمته، ولسا عم بسمع اللي بعده…';}
-else{/* قاعدة حسام: كل الباقي بينحذف بلا أي رد */}}};
+if(!q){if(!r.isFinal&&t&&!pendingQ)$('micText').textContent='عم بسمع…';continue;}
+if(r.isFinal)judgeNow(q);else hearQuestion(q);}};
 recog.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted'){$('micStatus').textContent=micError(e.error);return;}
 wantMic=false;$('micStatus').textContent=micError(e.error);};
-recog.onend=()=>{listening=false;
+recog.onend=()=>{listening=false;if(pendingQ)judgeNow(pendingQ);
 if(wantMic){restartTimer=setTimeout(()=>{if(wantMic)try{startMic(window.SpeechRecognition||window.webkitSpeechRecognition);}catch(_){wantMic=false;}},350);return;}
 $('micBtn').textContent='🎙️ شغّل المايك';$('micBtn').className='mic btn-teal';};
 try{recog.start();}catch(err){wantMic=false;$('micStatus').textContent='ما قدر يشغّل المايك، اكبس مرة ثانية.';}}
