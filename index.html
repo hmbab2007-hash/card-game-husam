@@ -119,15 +119,16 @@ button:active{transform:scale(.98)}
 </section>
 
 <section id="guess" class="hide"><div class="col">
+<div class="glass" style="text-align:center;padding:14px"><div style="font-size:19px;font-weight:900">🎙️ اسأل بصيغة: هل هو... آه أو لا؟</div><div class="hint" style="font-size:12px">بس هالصيغة بتنسمع وبتتقيّم، وكل الباقي بينحذف</div></div>
 <div class="glass discuss">
 <div class="row"><button class="eye" id="eyeBtn" aria-label="إظهار أو إخفاء الاقتراح">🙈</button>
 <div><div style="font-size:14px;font-weight:900">مش عارف شو تحكي؟</div><div class="hint" style="font-size:12px">افتح العين وشوف اقتراح المشرف</div></div>
 <button class="mic btn-teal" id="micBtn">🎙️ شغّل المايك</button></div>
 <div class="sugg hide" id="suggBox"><div class="t">قول هيك:</div><div class="x" id="suggestText"></div><button class="smallchip" id="newSuggest">اقتراح ثاني</button></div>
-<p class="hint" style="font-size:12px;margin-top:10px">المايك بيتجاهل الدوشة والضحك، وبيقيّم بس السؤال الحقيقي عن الشيء.</p>
+<p class="hint" style="font-size:12px;margin-top:10px">بس سؤال «هل هو... آه أو لا؟» بينسمع وبيتقيّم، وكل الباقي بينحذف.</p>
 <div class="status" id="micStatus"></div><div class="heard" id="micText"></div>
 <div class="verdict hide" id="verdict"><div class="m" id="verdictMsg"></div><div class="a" id="verdictAbout"></div></div>
-<div class="manual"><input type="text" id="manualQ" placeholder="أو اكتب سؤالك هون"><button id="manualBtn" disabled>قيّم سؤالي</button></div>
+<div class="manual"><input type="text" id="manualQ" placeholder="اكتب: هل هو... آه أو لا؟"><button id="manualBtn" disabled>قيّم سؤالي</button></div>
 </div>
 <div class="grid" id="gridSmall" style="max-width:448px;width:100%"></div>
 </div><div class="footer"><div class="in"><button class="bigbtn btn-danger" id="revealAll">اكشفوا الحقيقة</button><button class="glassbtn" id="newGame1">لعبة جديدة</button></div></div></section>
@@ -181,20 +182,10 @@ function newSuggestion(){let i;do{i=Math.floor(Math.random()*SUGGESTIONS.length)
 function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';$('eyeBtn').classList.toggle('open',suggestVisible);$('suggBox').classList.toggle('hide',!suggestVisible);}
 $('eyeBtn').onclick=()=>{suggestVisible=!suggestVisible;renderEye();};
 $('newSuggest').onclick=newSuggestion;
-function isRealQuestion(t){const s=(t||'').trim().replace(/[ً-ٰٟ]/g,'');if(s.length<4)return false;
-if(/^(السلام عليكم|سلام|هلا|مرحبا|اهلا|أهلا|صباح|مساء|هه+|ها ها|ضحك|يلا|تمام|اوكي|طيب|ماشي|شكرا|يسلمو|كفو|واو|يا زلمة|يا شباب|استنى|استنوا|اسكت|هدوء)(?=\s|$)/.test(s)&&!/[؟?]/.test(s))return false;
-const starts=/^(هل|عندك|عندكم|كيف|شو|وين|إمتى|امتى|متى|ليه|ليش|مين|بينفع|بينأكل|بينشرب|بيتاكل|بيتشرب|بتشوفه|بتستخدمه|بتحطه|فيه|في|لو|إذا|اذا|ممكن|قديش|كم|أي|اي|شكله|لونه|حجمه|ريحته|طعمه|صوته)(?=\s|$)/.test(s);
-const topic=/(الشيء|الشي|الاشي|الإشي|شيء|اشي|إشي|بينأكل|بينشرب|أكل|شرب|مطبخ|بيت|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|مكان|لون|شكل|صوت|طعم|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|مناسبات|إيد|يد|مي|ماء|ضاع|سعر|ثمن|موجود|صحراء|بحر|برا|جوا|داخل|خارج|فوق|تحت|قريب|بعيد|أم لا|ام لا)/.test(s);
-return starts&&topic;}
-function extractFirstQuestion(t){let s=(' '+(t||'').trim().replace(/\s+/g,' ')+' ');
-const m=s.match(/\s(هل|عندك|عندكم|كيف|شو|وين|إمتى|امتى|متى|ليه|ليش|مين|بينفع|بينأكل|بينشرب|بيتاكل|بيتشرب|بتشوفه|بتستخدمه|بتحطه|قديش|كم|لو)\s/);
-if(m)s=s.slice(m.index+1);else s=s.trim();
-const qEnd=s.search(/[؟?]/);if(qEnd>=0)s=s.slice(0,qEnd+1);
-const am=s.match(/\s(أم لا|ام لا|أو لا|او لا)(?=\s|$)/);
-if(am)s=s.slice(0,am.index+am[1].length+1);
-else{const ans=s.match(/\s(آه|اه|ايوه|أيوه|نعم|لا لا|صح صح)\s/);if(ans&&ans.index>6)s=s.slice(0,ans.index);}
-return s.trim().replace(/\s+/g,' ');}
-function judgeSpeech(t){const s=extractFirstQuestion(t),words=s.split(/\s+/).filter(Boolean);if(!isRealQuestion(s))return null;
+function normalizeSpeech(t){return (t||'').trim().replace(/[ً-ٰٟ]/g,'').replace(/[؟?.,،!]/g,' ').replace(/\s+/g,' ').trim();}
+function extractFirstQuestion(t){const s=normalizeSpeech(t);const m=s.match(/هل هو\s+.+?\s+(?:آه|اه|أه)\s+(?:أو|او)\s+لا(?=\s|$)/);return m?m[0].trim():'';}
+function isRealQuestion(t){return !!extractFirstQuestion(t);}
+function judgeSpeech(t){const s=extractFirstQuestion(t),words=s.split(/\s+/).filter(Boolean);if(!s)return null;
 const funny=/(ههه|ضحك|مضحك|نكتة|مسخرة|يا زلمة|مجنون|خربان)/.test(s);
 const specific=(s.match(/(بينأكل|بينشرب|مطبخ|جيبة|ريحة|حجم|كبير|صغير|نهار|ليل|ناعم|خشن|غالي|رخيص|ثقيل|خفيف|طويل|قصير|حار|بارد|حلو|مالح|صوت|لون|شكل|موجود|صحراء|بحر|برا|جوا|قريب|بعيد|مكان|ضاع|مناسبات|كل يوم)/g)||[]).length;
 const choice=/(ولا|أو|ام لا|أم لا|أكثر|اكثر)/.test(s);
@@ -208,7 +199,7 @@ if(score>=1)return{kind:'bad',msg:'اقتراحك ضعيف… اسأل عن صف
 return{kind:'bad',emoji:'🤡',msg:'اقتراحك تافه كثير… ركّز واسأل سؤال أوضح 🤡'};}
 function emojiBurst(e){for(let i=0;i<12;i++){const d=document.createElement('div');d.className='emojiRain';d.textContent=e;d.style.left=(38+Math.random()*24)+'vw';d.style.setProperty('--dx',((Math.random()*16-8))+'vw');d.style.setProperty('--dx2',((Math.random()*30-15))+'vw');d.style.fontSize=(30+Math.random()*22)+'px';d.style.animationDelay=(Math.random()*0.35)+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),3400);}}
 function showVerdict(raw){const t=extractFirstQuestion(raw),v=judgeSpeech(t),box=$('verdict');box.classList.remove('hide');
-if(!v){box.style.background='rgba(108,76,241,.10)';$('verdictMsg').textContent='بنتظر سؤالكم عن الشيء… 🎧';$('verdictAbout').textContent='';return;}
+if(!v){box.classList.add('hide');return;}
 box.style.background=v.kind==='great'?'rgba(46,196,182,.20)':v.kind==='bad'?'rgba(255,93,93,.20)':'rgba(255,183,3,.20)';
 $('verdictMsg').textContent=v.msg;$('verdictAbout').textContent='عن سؤالك: «'+t+'»';$('micText').textContent='سؤالك: «'+t+'»';if(v.emoji)emojiBurst(v.emoji);}
 let recog=null,listening=false,wantMic=false,restartTimer=null;
@@ -218,12 +209,12 @@ if(!SR){$('micStatus').textContent='المتصفح هاد ما بيدعم الت
 if(wantMic){wantMic=false;clearTimeout(restartTimer);try{recog&&recog.stop();}catch(_){}return;}
 wantMic=true;startMic(SR);};
 function startMic(SR){recog=new SR();recog.lang='ar-JO';recog.interimResults=true;recog.continuous=true;recog.maxAlternatives=1;
-recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… وقّف';$('micBtn').className='mic btn-danger';$('micStatus').textContent='المشرف عم يسمعكم… احكوا سؤال عن الشيء.';};
+recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… وقّف';$('micBtn').className='mic btn-danger';$('micStatus').textContent='المشرف عم يسمع… اسأل: هل هو... آه أو لا؟';};
 recog.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript.trim();
 if(!r.isFinal){if(t)$('micText').textContent='عم بسمع…';continue;}
 const q=extractFirstQuestion(t);
 if(isRealQuestion(q)){showVerdict(q);$('micStatus').textContent='سمعت سؤالك وقيّمته، ولسا عم بسمع اللي بعده…';}
-else{$('micText').textContent='';$('micStatus').textContent='بنتظر سؤال حقيقي عن الشيء… الدوشة والضحك ما بينحسبوا 🎧';}}};
+else{/* قاعدة حسام: كل الباقي بينحذف بلا أي رد */}}};
 recog.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted'){$('micStatus').textContent=micError(e.error);return;}
 wantMic=false;$('micStatus').textContent=micError(e.error);};
 recog.onend=()=>{listening=false;
