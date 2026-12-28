@@ -64,7 +64,6 @@ button:active{transform:scale(.97)}
 
 <section id="guess" class="card hide">
 <p class="big">🎭 وقت الأسئلة والتخمين</p>
-<div class="ai" id="aiBox"></div>
 <div class="ai" style="background:rgba(227,179,65,.12);border-color:rgba(227,179,65,.45)">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
 <b style="color:#e3b341">💡 اقتراح المشرف شو تقول</b>
@@ -80,7 +79,6 @@ button:active{transform:scale(.97)}
 <p id="micText" style="margin:12px 0 0"></p>
 <p id="micVerdict" style="margin:8px 0 0;font-weight:800"></p>
 </div>
-<button id="moreQ" class="ghost">سؤال ثاني من المشرف</button>
 <button id="revealAll">اكشفوا الحقيقة</button>
 </section>
 
@@ -103,9 +101,8 @@ function renderNames(){const n=+count.value;$('names').innerHTML='';for(let i=0;
 count.onchange=renderNames;renderNames();
 let players=[],booster=0,word='',turn=0,usedQ=[];
 function show(id){['setup','pass','show','guess','result'].forEach(s=>$(s).classList.toggle('hide',s!==id));window.scrollTo(0,0);}
-function askAI(){let q;do{q=QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)];}while(usedQ.includes(q)&&usedQ.length<QUESTIONS.length);usedQ.push(q);const c=COMMENTS[Math.floor(Math.random()*COMMENTS.length)];$('aiBox').innerHTML='<b>المشرف الذكي:</b> اسألوا بعض: '+q+'<br>'+c;}
 $('start').onclick=()=>{players=[...document.querySelectorAll('.pname')].map((e,i)=>e.value.trim()||('لاعب '+(i+1)));booster=Math.floor(Math.random()*players.length);word=drawWord();turn=0;usedQ=[];nextPass();};
-function nextPass(){if(turn>=players.length){show('guess');askAI();suggestVisible=false;newSuggestion();renderEye();return;}$('prog').textContent='لاعب '+(turn+1)+' من '+players.length;$('passName').textContent='دور '+players[turn];show('pass');}
+function nextPass(){if(turn>=players.length){show('guess');suggestVisible=false;newSuggestion();renderEye();return;}$('prog').textContent='لاعب '+(turn+1)+' من '+players.length;$('passName').textContent='دور '+players[turn];show('pass');}
 $('reveal').onclick=()=>{const w=$('word');if(turn===booster){w.textContent='بوستر 🎭';w.className='word booster';}else{w.textContent=word;w.className='word';}show('show');setTimeout(()=>{turn++;nextPass();},2200);};
 let suggestVisible=false,suggestIdx=-1;
 function newSuggestion(){let i;do{i=Math.floor(Math.random()*SUGGESTIONS.length);}while(i===suggestIdx&&SUGGESTIONS.length>1);suggestIdx=i;$('suggestText').textContent=SUGGESTIONS[i];}
@@ -148,7 +145,6 @@ $('micBtn').onclick=()=>{
  recog.onend=()=>{listening=false;$('micBtn').textContent='🎙️ شغّل المايك واحكي';};
  recog.start();
 };
-$('moreQ').onclick=askAI;
 $('revealAll').onclick=()=>{$('resultTitle').textContent='الشيء كان: '+word;$('resultAi').innerHTML='<b>المشرف الذكي:</b> البوستر هو '+players[booster]+'! والباقي كلهم كان معهم «'+word+'». اللي خمّن صح بيستاهل تصفيق، والبوستر بيستاهل تحقيق.';show('result');};
 $('again').onclick=()=>show('setup');
 </script></body></html>
