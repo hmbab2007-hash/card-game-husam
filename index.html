@@ -55,6 +55,13 @@ button:active{transform:scale(.98)}.ghost{background:rgba(255,255,255,.12)}
 <p id="suggestText" style="margin:10px 0 0;filter:blur(8px);user-select:none">••••••••••••••••</p>
 <button id="newSuggest" class="ghost" style="margin-top:12px;padding:12px;font-size:16px">اقتراح ثاني</button>
 </div>
+<div class="ai" style="background:rgba(255,93,115,.10);border-color:rgba(255,93,115,.4)">
+<b style="color:#ff8fa0">🎙️ مايك اللاعبين</b>
+<p class="muted" style="margin:8px 0">شغّل المايك واحكي اقتراحك أو سؤالك، والمشرف بيقيّمه. المتصفح رح يطلب إذن المايك أول مرة.</p>
+<button id="micBtn" class="ghost" style="margin-top:6px">🎙️ شغّل المايك واحكي</button>
+<p id="micText" style="margin:12px 0 0"></p>
+<p id="micVerdict" style="margin:8px 0 0;font-weight:800"></p>
+</div>
 <button id="moreQ" class="ghost">سؤال ثاني من المشرف</button>
 <button id="revealAll">اكشفوا الحقيقة</button>
 </section>
@@ -87,6 +94,28 @@ function newSuggestion(){let i;do{i=Math.floor(Math.random()*SUGGESTIONS.length)
 function renderEye(){$('eyeBtn').textContent=suggestVisible?'👁️':'🙈';$('suggestText').style.filter=suggestVisible?'none':'blur(8px)';$('suggestText').style.userSelect=suggestVisible?'auto':'none';}
 $('eyeBtn').onclick=()=>{suggestVisible=!suggestVisible;if(suggestVisible&&suggestIdx<0)newSuggestion();renderEye();};
 $('newSuggest').onclick=()=>{newSuggestion();};
+function judgeSpeech(t){
+ const s=(t||'').trim();const words=s.split(/\s+/).filter(Boolean);
+ let score=0;
+ if(words.length>=5)score+=2;else if(words.length>=3)score+=1;
+ if(/[؟?]/.test(s)||/^(شو|هل|وين|متى|كيف|ليش|مين|بين|بيت|لو)\b/.test(s))score+=2;
+ if(/(بينأكل|بينشرب|مطبخ|بيت|جيبة|ريحة|حجم|كبير|صغير|يوم|مناسبات|إيد|مكان|ضاع|غالي|رخيص|نهار|ليل|ناعم|خشن|مي|صوت|لون|شكل)/.test(s))score+=2;
+ if(/(يمكن|مش عارف|ما بعرف|هيك|شيء|اشي)$/.test(s))score-=2;
+ if(words.length<=2)score-=2;
+ return score>=4?{ok:true,msg:'واو، كفو عليك! اقتراحك ممتاز وقوي 🔥'}:score>=2?{ok:true,msg:'اقتراحك منيح، بس جرّب تخليه أدق شوي 👏'}:{ok:false,msg:'اقتراحك سيء جدًا… ركّز واسأل سؤال أوضح 😅'};
+}
+let recog=null,listening=false;
+$('micBtn').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('micVerdict').textContent='المتصفح هاد ما بيدعم التعرف الصوتي. جرّب Chrome على أندرويد أو كمبيوتر، وسفاري دعمه محدود.';return;}
+ if(listening&&recog){recog.stop();return;}
+ recog=new SR();recog.lang='ar-SA';recog.interimResults=true;recog.continuous=false;
+ recog.onstart=()=>{listening=true;$('micBtn').textContent='🔴 عم بسمع… احكي هلقيت (اكبس للإيقاف)';$('micVerdict').textContent='';};
+ recog.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('micText').textContent='سمعتك بتقول: «'+t+'»';if(e.results[e.results.length-1].isFinal){const v=judgeSpeech(t);$('micVerdict').textContent='المشرف الذكي: '+v.msg;$('micVerdict').style.color=v.ok?'#7CFC9B':'#ff8fa0';}};
+ recog.onerror=e=>{$('micVerdict').textContent=e.error==='not-allowed'?'ما انعطى إذن المايك. فعّله من إعدادات المتصفح وجرّب مرة ثانية.':'صار خطأ بالمايك ('+e.error+')، جرّب مرة ثانية.';};
+ recog.onend=()=>{listening=false;$('micBtn').textContent='🎙️ شغّل المايك واحكي';};
+ recog.start();
+};
 $('moreQ').onclick=askAI;
 $('revealAll').onclick=()=>{$('resultTitle').textContent='الشيء كان: '+word;$('resultAi').innerHTML='<b>المشرف الذكي:</b> البوستر هو '+players[booster]+'! والباقي كلهم كان معهم «'+word+'». اللي خمّن صح بيستاهل تصفيق، والبوستر بيستاهل تحقيق.';show('result');};
 $('again').onclick=()=>show('setup');
