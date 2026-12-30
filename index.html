@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="app-version" content="2026-12-29-ai-suggestions-only">
+<meta name="app-version" content="2026-12-31-online-rooms">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#141233">
@@ -90,6 +90,19 @@ button:active{transform:scale(.98)}
 .sugg{margin-top:12px;background:linear-gradient(140deg,rgba(108,76,241,.16),rgba(255,93,143,.14));border:1px solid rgba(108,76,241,.35);border-radius:16px;padding:12px 16px}
 .sugg .t{font-size:12px;font-weight:900;color:#6c4cf1}.sugg .x{font-size:18px;font-weight:900;margin:6px 0;line-height:1.8}
 .smallchip{border-radius:999px;padding:7px 14px;font-size:13px;font-weight:900;background:var(--glass);border:1px solid var(--line);color:var(--ink)}
+
+.modeTabs{display:flex;gap:10px;margin:14px 0}
+.modeTabs button{flex:1;padding:14px;border-radius:18px;font-size:17px;font-weight:900;background:var(--glass);border:1px solid var(--line);color:var(--muted)}
+.modeTabs button.on{background:linear-gradient(135deg,#6c4cf1,#9d4edd 55%,#ff5d8f);color:#fff;border:none}
+.codeBig{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;direction:ltr}
+.plist{display:flex;flex-direction:column;gap:8px}
+.prow{display:flex;justify-content:space-between;align-items:center;background:rgba(108,76,241,.10);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:900}
+.timerBig{font-size:52px;font-weight:900;text-align:center;direction:ltr}
+.voteBtn{width:100%;padding:16px;border-radius:16px;font-size:18px;font-weight:900;margin:6px 0;background:var(--glass);border:2px solid var(--line);color:var(--ink)}
+.voteBtn.picked{border-color:#6c4cf1;background:rgba(108,76,241,.18)}
+.myCard{text-align:center;padding:26px;border-radius:22px;font-size:34px;font-weight:900;background:linear-gradient(160deg,#fffdf5,#ffeec9);color:#1b1740;border:1px solid var(--line)}
+.myCard.boost{background:linear-gradient(160deg,#3a0d2e,#7b1148);color:#fff}
+select{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--ink);font-size:16px;font-weight:800}
 .hide{display:none!important}
 @media(prefers-reduced-motion:reduce){.inner{transition:none}}
 </style></head><body><div class="app-bg"></div><div class="wrap">
@@ -97,6 +110,29 @@ button:active{transform:scale(.98)}
 <h1 class="headline">لعبة البوستر</h1>
 <p class="sub" id="subtitle">كل اللاعبين نفس الشيء، إلا بوستر واحد ما عنده كلمة وبيمثل إنه عارف</p>
 
+
+<div class="modeTabs"><button id="tabOff" class="on">أوفلاين · جوال واحد</button><button id="tabOn">أونلاين · مع أصحابك</button></div>
+<section id="onlineHome" class="hide"><div class="col">
+<div class="glass"><h2>حسابك</h2><p class="hint">اسمك بيظهر باللعبة عند أصحابك</p>
+<label>اسمك</label><input type="text" id="myName" placeholder="مثال: حسام" maxlength="20"></div>
+<div class="glass"><h2>إنشاء غرفة</h2><p class="hint">لثلاثة أشخاص، وانت بتختار وقت اللعبة</p>
+<label>وقت النقاش</label><select id="durSel"><option value="60">دقيقة</option><option value="120" selected>دقيقتين</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select>
+<button class="bigbtn btn-primary" id="createRoom" style="margin-top:12px">إنشاء غرفة</button></div>
+<div class="glass"><h2>الانضمام لغرفة</h2><p class="hint">حط الرمز اللي بعته صاحب الغرفة</p>
+<label>رمز الغرفة</label><input type="text" id="joinCode" placeholder="ABC123" maxlength="6" style="direction:ltr;text-align:center;letter-spacing:4px;text-transform:uppercase">
+<button class="bigbtn btn-primary" id="joinRoom" style="margin-top:12px">انضمام</button></div>
+<p class="hint" id="onlineErr" style="text-align:center;color:#e53888;font-weight:900"></p>
+</div></section>
+
+<section id="onlineRoom" class="hide"><div class="col">
+<div class="glass"><h2 style="text-align:center">رمز الغرفة</h2><div class="codeBig" id="roomCode">------</div>
+<p class="hint" style="text-align:center">ابعت الرمز لأصحابك عشان ينضموا · <span id="roomDur"></span></p>
+<button class="smallchip" id="copyCode" style="display:block;margin:8px auto">نسخ الرمز</button></div>
+<div class="glass"><h2>اللاعبون <span id="pcount"></span></h2><div class="plist" id="plist"></div>
+<div class="row" style="margin-top:12px"><button class="smallchip" id="muteBtn">🎤 المايك شغال</button><span class="hint" id="micHint">احكوا مع بعض بالمايك</span></div></div>
+<div class="glass" id="phaseBox"></div>
+<button class="glassbtn" id="leaveRoom">مغادرة الغرفة</button>
+</div></section>
 <section id="setup"><div class="col">
 <div class="glass"><h2>كم لاعب؟</h2><p class="hint">من 3 إلى 20، وبينهم بوستر واحد بس</p>
 <div class="stepper"><button class="step btn-primary" id="plus">+</button><div class="count headline" id="countNum">3</div><button class="step btn-primary" id="minus">−</button></div>
@@ -192,4 +228,4 @@ const b=cards.findIndex(c=>c.booster);
 $('resultText').textContent='البوستر هو '+players[cards[b].owner]+'! والباقي كلهم كان معهم «'+word+'».';};
 function backSetup(){show('setup');$('subtitle').textContent='كل اللاعبين نفس الشيء، إلا بوستر واحد ما عنده كلمة وبيمثل إنه عارف';renderSetup();}
 $('newGame1').onclick=backSetup;$('newGame2').onclick=()=>{backSetup();};
-</script></body></html>
+</script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="online.js"></script></body></html>
