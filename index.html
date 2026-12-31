@@ -3,7 +3,8 @@
 <meta name="app-version" content="2026-12-31-online-rooms">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#141233">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#141233">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>لعبة البوستر</title><style>
 :root{--ink:#1b1740;--muted:#554d82;--glass:rgba(255,255,255,.88);--line:rgba(108,76,241,.22);--shadow:0 18px 42px rgba(27,23,64,.16)}
 @media(prefers-color-scheme:dark){:root{--ink:#fff8ec;--muted:#c2baf0;--glass:rgba(36,30,88,.88);--line:rgba(255,255,255,.16)}}
@@ -104,6 +105,9 @@ button:active{transform:scale(.98)}
 .myCard.boost{background:linear-gradient(160deg,#3a0d2e,#7b1148);color:#fff}
 select{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--ink);font-size:16px;font-weight:800}
 .hide{display:none!important}
+#installBar{margin:0 0 14px;text-align:center}
+#installBtn{width:100%;padding:15px;border-radius:18px;font-size:18px;font-weight:900}
+#installHint{font-size:13px;color:var(--muted);font-weight:700;margin:8px 0 0;line-height:1.8}
 @media(prefers-reduced-motion:reduce){.inner{transition:none}}
 </style></head><body><div class="app-bg"></div><div class="wrap">
 <div class="pills"><span class="pill" id="pillCount">3 لاعبين · بوستر واحد</span><span class="pill">نسخة الجوال</span></div>
@@ -111,6 +115,7 @@ select{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);b
 <p class="sub" id="subtitle">كل اللاعبين نفس الشيء، إلا بوستر واحد ما عنده كلمة وبيمثل إنه عارف</p>
 
 
+<div id="installBar" class="hide"><button id="installBtn" class="btn-gold">📲 ثبّت اللعبة كتطبيق على جوالك</button><p id="installHint" class="hide"></p></div>
 <div class="modeTabs"><button id="tabOff" class="on">أوفلاين · جوال واحد</button><button id="tabOn">أونلاين · مع أصحابك</button></div>
 <section id="onlineHome" class="hide"><div class="col">
 <div class="glass"><h2>حسابك</h2><p class="hint">اسمك بيظهر باللعبة عند أصحابك</p>
@@ -228,4 +233,37 @@ const b=cards.findIndex(c=>c.booster);
 $('resultText').textContent='البوستر هو '+players[cards[b].owner]+'! والباقي كلهم كان معهم «'+word+'».';};
 function backSetup(){show('setup');$('subtitle').textContent='كل اللاعبين نفس الشيء، إلا بوستر واحد ما عنده كلمة وبيمثل إنه عارف';renderSetup();}
 $('newGame1').onclick=backSetup;$('newGame2').onclick=()=>{backSetup();};
-</script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="online.js"></script></body></html>
+</script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="online.js"></script>
+<script>
+// PWA install (Android): show a real install button when Chrome offers it,
+// with a manual-menu hint on Android if the prompt is not available yet.
+(function(){
+  if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}
+  var bar=document.getElementById('installBar'),btn=document.getElementById('installBtn'),hint=document.getElementById('installHint');
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(standalone||!bar)return;
+  var isAndroid=/Android/i.test(navigator.userAgent);
+  var deferred=null;
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();deferred=e;bar.classList.remove('hide');hint.classList.add('hide');
+  });
+  window.addEventListener('appinstalled',function(){deferred=null;bar.classList.add('hide');});
+  if(isAndroid){
+    // Show the button on Android even before Chrome fires the prompt;
+    // tapping without a prompt explains the browser-menu route.
+    bar.classList.remove('hide');
+  }
+  btn.onclick=function(){
+    if(deferred){
+      deferred.prompt();
+      deferred.userChoice.then(function(c){
+        if(c&&c.outcome==='accepted'){bar.classList.add('hide');}
+        deferred=null;
+      }).catch(function(){deferred=null;});
+    }else{
+      hint.textContent='إذا ما ظهرت نافذة التثبيت: افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+      hint.classList.remove('hide');
+    }
+  };
+})();
+</script></body></html>
