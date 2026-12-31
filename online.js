@@ -15,6 +15,7 @@ let seenReady=new Set();
 let votes={};           // voterId -> targetId (host only full; guests get count)
 let voteCount=0,myVote=null;
 let result=null;
+let pickTurn=0,invTurn=0; // نظام أدوار صارم: اختيار البطاقات والتحقيق بالترتيب
 let endsAt=0,timerInt=null;
 // host secret state
 let secretWord='',boosterCard=-1,cardOwner={};
@@ -57,10 +58,19 @@ async function ensureMic(){
     $('micHint').textContent='احكوا مع بعض بالمايك';return true;}
   catch(e){$('micHint').textContent='المايك مش مسموح، فعّله من إعدادات المتصفح عشان تحكوا';return false;}
 }
+function micAllowed(){
+  if(phase!=='discuss')return true; // الانتظار/التصويت/النتيجة: الكل يحكي
+  const inv=players[invTurn],tgt=players[(invTurn+1)%players.length];
+  return !!inv&&!!tgt&&(myId===inv.id||myId===tgt.id); // التحقيق: المحقق ومن يحقق معه بس
+}
+function applyMicGate(){
+  if(micStream)micStream.getAudioTracks().forEach(t=>t.enabled=!muted&&micAllowed());
+  const b=$('muteBtn');if(!b)return;
+  b.textContent=!micAllowed()?'🔇 المايك مسكّر (مش دورك)':(muted?'🔇 المايك مسكّر':'🎤 المايك شغال');
+}
 $('muteBtn').onclick=async()=>{unlockAudio();
-  if(!micStream){if(await ensureMic()){voiceMesh();playAudios();}return;}
-  muted=!muted;micStream.getAudioTracks().forEach(t=>t.enabled=!muted);
-  $('muteBtn').textContent=muted?'🔇 المايك مسكّر':'🎤 المايك شغال';
+  if(!micStream){if(await ensureMic()){voiceMesh();playAudios();applyMicGate();}return;}
+  muted=!muted;applyMicGate();
 };
 function attachAudio(call){
   call.on('stream',st=>{
@@ -90,7 +100,7 @@ async function voiceMesh(){
 }
 
 function publicState(){
-  return {t:'state',players,phase,taken,voteCount:Object.keys(votes).length||voteCount,
+  return {t:'state',players,phase,taken,pickTurn,invTurn,voteCount:Object.keys(votes).length||voteCount,
     endsAt,duration,result:phase==='result'?result:null,seen:[...seenReady]};
 }
 function broadcast(){const m=publicState();Object.values(conns).forEach(c=>{try{c.send(m)}catch(e){}});renderRoom();}
@@ -158,13 +168,14 @@ function handleHostMsg(from,m){
   }
   if(m.t==='start'&&from===myId&&players.length===3){
     secretWord=drawWord();boosterCard=Math.floor(Math.random()*3);
-    taken={};cardOwner={};seenReady=new Set();votes={};result=null;myCard=null;myVote=null;
+    taken={};cardOwner={};seenReady=new Set();votes={};result=null;myCard=null;myVote=null;pickTurn=0;invTurn=0;
     phase='pick';broadcast();return;
   }
   if(m.t==='pick'&&phase==='pick'){
     const i=m.card;
+    if(!players[pickTurn]||players[pickTurn].id!==from)return; // بس صاحب الدور يدعس بطاقته
     if(taken[i]!==undefined||Object.values(taken).includes(from))return;
-    taken[i]=from;cardOwner[from]=i;
+    taken[i]=from;cardOwner[from]=i;pickTurn++;
     const card={booster:i===boosterCard,word:i===boosterCard?null:secretWord};
     if(from===myId){myCard=card;renderRoom();}
     else if(conns[from])conns[from].send({t:'card',card});
@@ -172,7 +183,13 @@ function handleHostMsg(from,m){
   }
   if(m.t==='seen'&&phase==='pick'){
     seenReady.add(from);
-    if(seenReady.size>=3){phase='discuss';endsAt=Date.now()+duration*1000;startTimer();}
+    if(seenReady.size>=3){phase='discuss';invTurn=0;endsAt=Date.now()+duration*1000;startTimer();}
+    broadcast();return;
+  }
+  if(m.t==='endInv'&&phase==='discuss'){
+    if(!players[invTurn]||players[invTurn].id!==from)return; // بس المحقق ينهي تحقيقه
+    invTurn++;
+    if(invTurn>=players.length){phase='vote';}
     broadcast();return;
   }
   if(m.t==='endDiscuss'&&from===myId&&phase==='discuss'){phase='vote';broadcast();return;}
@@ -191,7 +208,7 @@ function handleHostMsg(from,m){
     }
     broadcast();return;
   }
-  if(m.t==='again'&&from===myId&&phase==='result'){phase='lobby';taken={};seenReady=new Set();votes={};result=null;myCard=null;myVote=null;broadcast();return;}
+  if(m.t==='again'&&from===myId&&phase==='result'){phase='lobby';taken={};seenReady=new Set();votes={};result=null;myCard=null;myVote=null;pickTurn=0;invTurn=0;broadcast();return;}
 }
 function startTimer(){
   clearInterval(timerInt);
@@ -237,7 +254,7 @@ $('joinRoom').onclick=()=>{unlockAudio();ensureMic();
         if(m.t==='state'){
           done=true;joining=false;err('');
           const first=players.length===0;
-          players=m.players;phase=m.phase;taken=m.taken||{};voteCount=m.voteCount||0;
+          players=m.players;phase=m.phase;taken=m.taken||{};pickTurn=m.pickTurn||0;invTurn=m.invTurn||0;voteCount=m.voteCount||0;
           endsAt=m.endsAt||0;duration=m.duration||duration;result=m.result;
           seenReady=new Set(m.seen||[]);
           if(phase==='lobby'){myCard=null;myVote=null;}
@@ -266,6 +283,7 @@ $('joinRoom').onclick=()=>{unlockAudio();ensureMic();
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function renderRoom(){
   if($('onlineRoom').classList.contains('hide'))return;
+  applyMicGate();
   $('pcount').textContent='('+players.length+'/3)';
   $('plist').innerHTML=players.map(p=>'<div class="prow"><span>'+esc(p.name)+(p.id===myId?' (انت)':'')+(p.host?' 👑':'')+'</span><span>'+(phase==='vote'?(p.id===myId?(myVote?'صوّتّ ✓':''):''):'')+'</span></div>').join('')
     +(players.length<3?'<div class="prow" style="opacity:.6"><span>بانتظار لاعب…</span><span>'+players.length+'/3</span></div>':'');
@@ -277,7 +295,8 @@ function renderRoom(){
   }
   else if(phase==='pick'){
     const mine=Object.values(taken).includes(myId);
-    let h='<h2>اختار بطاقتك</h2><p class="hint">بطاقتك بتظهر إلك بس، ما حدا غيرك بيشوفها</p><div class="grid" style="grid-template-columns:repeat(3,1fr)">';
+    const turnP=players[pickTurn];const myTurn=!!turnP&&turnP.id===myId&&!mine;
+    let h='<h2>'+(turnP?'دور '+esc(turnP.name)+' يفتح بطاقته':'خلص اختيار البطاقات')+'</h2><p class="hint">'+(myTurn?'دورك انت، ادعس بطاقتك':(turnP?'استنى دورك، ما بتقدر تدعس أي بطاقة هسا':'كل واحد شاف بطاقته'))+' — بطاقتك بتظهر إلك بس</p><div class="grid" style="grid-template-columns:repeat(3,1fr)">';
     for(let i=0;i<3;i++){
       const owner=taken[i];const ownerName=owner?(players.find(p=>p.id===owner)||{}).name:'';
       h+='<div class="scene"><div class="inner" data-card="'+i+'"><div class="face cover'+(owner?' taken':'')+'" style="background:linear-gradient(155deg,#9d7bff,#5a35e8)"><div class="num">'+(i+1)+'</div><div class="medal">◆</div><div class="tag">'+(owner?esc(ownerName):'مغطاة')+'</div></div></div></div>';
@@ -290,13 +309,20 @@ function renderRoom(){
       else h+='<p class="hint" style="text-align:center">جاهز ✓ بانتظار الباقي ('+seenReady.size+'/3)</p>';
     }else if(mine)h+='<p class="hint" style="text-align:center">عم توصلك بطاقتك…</p>';
     box.innerHTML=h;
-    box.querySelectorAll('[data-card]').forEach(el=>el.onclick=()=>{if(!mine)sendHost({t:'pick',card:+el.dataset.card});});
+    box.querySelectorAll('[data-card]').forEach(el=>{el.style.opacity=myTurn?'1':'.55';el.onclick=()=>{if(myTurn)sendHost({t:'pick',card:+el.dataset.card});};});
     const sb=$('seenBtn');if(sb)sb.onclick=()=>sendHost({t:'seen'});
   }
   else if(phase==='discuss'){
-    box.innerHTML='<h2 style="text-align:center">اسألوا بعض بالمايك</h2><p class="hint" style="text-align:center">احكوا عن الإشي بدون ما تقولوا اسمه، وخمّنوا مين البوستر</p><div class="timerBig" id="timerBig">--:--</div>'
-      +(isHost?'<button class="glassbtn" id="endDiscuss" style="width:100%">خلصنا، للتصويت</button>':'');
+    const inv=players[invTurn],tgt=players[(invTurn+1)%players.length];
+    const iAmInv=!!inv&&inv.id===myId;
+    box.innerHTML='<h2 style="text-align:center">التحقيق بالدور</h2><p class="hint" style="text-align:center">'
+      +(inv&&tgt?esc(inv.name)+' بيحقق مع '+esc(tgt.name):'')+'<br>'
+      +(micAllowed()?'المايك مفتوح إلكم انتو الاثنين بس':'المايك مسكّر عندك، اسمع بس لحد ما يجي دورك')
+      +'<br>احكوا عن الإشي بدون ما تقولوا اسمه</p><div class="timerBig" id="timerBig">--:--</div>'
+      +(iAmInv?'<button class="bigbtn btn-primary" id="endInv" style="width:100%">خلص تحقيق</button>':'')
+      +(isHost?'<button class="glassbtn" id="endDiscuss" style="width:100%;margin-top:8px">خلصنا، للتصويت</button>':'');
     renderTimer();
+    const ei=$('endInv');if(ei)ei.onclick=()=>sendHost({t:'endInv'});
     const b=$('endDiscuss');if(b)b.onclick=()=>sendHost({t:'endDiscuss'});
   }
   else if(phase==='vote'){
