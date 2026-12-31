@@ -19,12 +19,18 @@ let endsAt=0,timerInt=null;
 // host secret state
 let secretWord='',boosterCard=-1,cardOwner={};
 let micStream=null,muted=false,calls={},calledPeers=new Set(),callsWithMic=new Set(),audioCtx=null;
-const PEER_CFG={config:{iceServers:[
+const PEER_CFG={debug:0,config:{iceTransportPolicy:'all',iceServers:[
  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
+ {urls:'stun:stun2.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},
  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
 ]}};
+// تنظيف رمز الغرفة: لصق الرمز مع مسافة/سطر/نص حوله كان يأكل الحرف السادس
+// بسبب maxlength. نشيل كل شي مش حرف/رقم وناخد أول 6.
+function cleanCode(v){return String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);}
+$('joinCode').addEventListener('input',e=>{const c=cleanCode(e.target.value);if(e.target.value!==c)e.target.value=c;});
+$('joinCode').addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text');e.target.value=cleanCode(t);err('');});
 function unlockAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){} playAudios();}
 function playAudios(){document.querySelectorAll('audio[id^="aud-"]').forEach(a=>{a.muted=false;a.volume=1;const pr=a.play();if(pr)pr.catch(()=>{});});}
 document.addEventListener('pointerdown',unlockAudio);
@@ -106,21 +112,39 @@ function answerCall(call){
   attachAudio(call);playAudios();
 }
 // ---------- host ----------
+let creating=false;
 $('createRoom').onclick=()=>{unlockAudio();ensureMic();
+  if(creating)return;
   if(!nameOrErr())return;
+  if(!window.Peer){err('ما تحمّلت مكتبة الاتصال، حدّث الصفحة وحاول مرة ثانية');return;}
+  creating=true;$('createRoom').disabled=true;err('عم ننشئ الغرفة…');
   duration=+$('durSel').value;isHost=true;roomCode=genCode();
-  peer=new Peer(PREFIX+roomCode.toLowerCase(),PEER_CFG);
-  peer.on('open',id=>{myId=id;players=[{id,name:myName,host:true}];phase='lobby';enterRoom();});
-  peer.on('connection',conn=>{
-    conn.on('open',()=>{
-      if(players.length>=3){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
-      conns[conn.peer]=conn;
+  let tries=0;
+  const attempt=()=>{
+    tries++;
+    peer=new Peer(PREFIX+roomCode.toLowerCase(),PEER_CFG);
+    const failTimer=setTimeout(()=>{if(!myId){try{peer.destroy();}catch(e){} if(tries<4){err('الاتصال بطيء، عم نحاول مرة ثانية ('+tries+'/4)…');attempt();}else{creating=false;$('createRoom').disabled=false;err('مشكلة بالاتصال، تأكد من النت وحاول مرة ثانية');}}},12000);
+    peer.on('open',id=>{clearTimeout(failTimer);myId=id;players=[{id,name:myName,host:true}];phase='lobby';err('');enterRoom();});
+    peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
+    peer.on('connection',conn=>{
+      conns[conn.peer]=conn; // سجّل فورًا: رسالة join ممكن توصل قبل حدث open عند المضيف
+      conn.on('open',()=>{
+        if(players.length>=3&&!players.find(p=>p.id===conn.peer)){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
+        try{conn.send(publicState());}catch(e){}
+      });
+      conn.on('data',m=>handleHostMsg(conn.peer,m));
+      conn.on('close',()=>{delete conns[conn.peer];players=players.filter(p=>p.id!==conn.peer);broadcast();});
     });
-    conn.on('data',m=>handleHostMsg(conn.peer,m));
-    conn.on('close',()=>{delete conns[conn.peer];players=players.filter(p=>p.id!==conn.peer);broadcast();});
-  });
-  peer.on('call',call=>answerCall(call));
-  peer.on('error',e=>{if(e.type==='unavailable-id'){roomCode=genCode();peer.destroy();$('createRoom').click();}else err('صار خطأ بالاتصال، حاول مرة ثانية');});
+    peer.on('call',call=>answerCall(call));
+    peer.on('error',e=>{
+      if(myId)return; // خطأ بعد ما اشتغلت الغرفة ما بيوقف اللعبة
+      clearTimeout(failTimer);
+      if(e.type==='unavailable-id'){roomCode=genCode();try{peer.destroy();}catch(x){}attempt();}
+      else if(tries<4){try{peer.destroy();}catch(x){}err('عم نحاول مرة ثانية ('+tries+'/4)…');setTimeout(attempt,1200);}
+      else{creating=false;$('createRoom').disabled=false;err('مشكلة بالاتصال، تأكد من النت وحاول مرة ثانية');}
+    });
+  };
+  attempt();
 };
 
 function handleHostMsg(from,m){
@@ -128,7 +152,9 @@ function handleHostMsg(from,m){
   if(m.t==='join'){
     if(players.length>=3&&!players.find(p=>p.id===from))return;
     if(!players.find(p=>p.id===from))players.push({id:from,name:String(m.name||'لاعب').slice(0,20),host:false});
-    broadcast();voiceMesh();return;
+    broadcast();
+    if(conns[from]){try{conns[from].send(publicState());}catch(e){}} // تأكيد وصول الحالة للمنضم نفسه
+    voiceMesh();return;
   }
   if(m.t==='start'&&from===myId&&players.length===3){
     secretWord=drawWord();boosterCard=Math.floor(Math.random()*3);
@@ -182,35 +208,58 @@ function renderTimer(){
 }
 
 // ---------- guest ----------
+let joining=false;
 $('joinRoom').onclick=()=>{unlockAudio();ensureMic();
+  if(joining)return;
   if(!nameOrErr())return;
-  roomCode=$('joinCode').value.trim().toUpperCase();
+  roomCode=cleanCode($('joinCode').value);$('joinCode').value=roomCode;
   if(roomCode.length!==6){err('حط رمز الغرفة من 6 حروف/أرقام');return;}
-  isHost=false;peer=new Peer(undefined,PEER_CFG);
-  peer.on('open',id=>{
-    myId=id;
-    hostConn=peer.connect(PREFIX+roomCode.toLowerCase(),{reliable:true});
+  if(!window.Peer){err('ما تحمّلت مكتبة الاتصال، حدّث الصفحة وحاول مرة ثانية');return;}
+  joining=true;$('joinRoom').disabled=true;err('عم نتصل بالغرفة…');
+  isHost=false;
+  let tries=0,done=false;
+  const giveUp=msg=>{if(done)return;done=true;joining=false;$('joinRoom').disabled=false;err(msg);try{peer&&peer.destroy();}catch(e){}};
+  const attempt=()=>{
+    if(done)return;
+    tries++;
+    peer=new Peer(undefined,PEER_CFG);
     let opened=false;
-    hostConn.on('open',()=>{opened=true;hostConn.send({t:'join',name:myName});});
-    hostConn.on('data',m=>{
-      if(m.t==='full'){err('الغرفة مليانة، 3 أشخاص بس');return;}
-      if(m.t==='card'){myCard=m.card;renderRoom();return;}
-      if(m.t==='state'){
-        const first=players.length===0;
-        players=m.players;phase=m.phase;taken=m.taken||{};voteCount=m.voteCount||0;
-        endsAt=m.endsAt||0;duration=m.duration||duration;result=m.result;
-        seenReady=new Set(m.seen||[]);
-        if(phase==='lobby'){myCard=null;myVote=null;}
-        if(first)enterRoom();else renderRoom();
-        if(phase==='discuss')startTimer();
-        voiceMesh();
-      }
+    const failTimer=setTimeout(()=>{if(!opened&&!done){try{peer.destroy();}catch(e){}
+      if(tries<5){err('لسا عم نتصل… محاولة '+tries+' من 5');attempt();}
+      else giveUp('ما قدرنا نوصل للغرفة. تأكد من الرمز وإن صاحب الغرفة فاتحها، وحاول مرة ثانية');}},12000);
+    peer.on('open',id=>{
+      myId=id;
+      hostConn=peer.connect(PREFIX+roomCode.toLowerCase(),{reliable:true});
+      hostConn.on('open',()=>{opened=true;clearTimeout(failTimer);hostConn.send({t:'join',name:myName});});
+      hostConn.on('data',m=>{
+        if(m.t==='full'){giveUp('الغرفة مليانة، 3 أشخاص بس');return;}
+        if(m.t==='card'){myCard=m.card;renderRoom();return;}
+        if(m.t==='state'){
+          done=true;joining=false;err('');
+          const first=players.length===0;
+          players=m.players;phase=m.phase;taken=m.taken||{};voteCount=m.voteCount||0;
+          endsAt=m.endsAt||0;duration=m.duration||duration;result=m.result;
+          seenReady=new Set(m.seen||[]);
+          if(phase==='lobby'){myCard=null;myVote=null;}
+          if(first)enterRoom();else renderRoom();
+          if(phase==='discuss')startTimer();
+          voiceMesh();
+        }
+      });
+      hostConn.on('close',()=>{if(opened&&players.length)alert('انقطع الاتصال بصاحب الغرفة');});
+      hostConn.on('error',()=>{});
     });
-    hostConn.on('close',()=>{if(opened)alert('انقطع الاتصال بصاحب الغرفة');});
-    setTimeout(()=>{if(!opened)err('ما لقينا الغرفة، تأكد من الرمز وإن صاحبها فاتحها');},8000);
-  });
-  peer.on('call',call=>answerCall(call));
-  peer.on('error',e=>err('صار خطأ بالاتصال، حاول مرة ثانية'));
+    peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
+    peer.on('call',call=>answerCall(call));
+    peer.on('error',e=>{
+      if(done||opened)return;
+      clearTimeout(failTimer);
+      try{peer.destroy();}catch(x){}
+      if(tries<5){err('لسا عم نتصل… محاولة '+tries+' من 5');setTimeout(attempt,1200);}
+      else giveUp(e.type==='peer-unavailable'?'ما لقينا الغرفة، تأكد من الرمز وإن صاحبها فاتحها':'مشكلة بالاتصال، تأكد من النت وحاول مرة ثانية');
+    });
+  };
+  attempt();
 };
 
 // ---------- render ----------

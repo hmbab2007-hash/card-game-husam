@@ -124,7 +124,7 @@ select{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);b
 <label>وقت النقاش</label><select id="durSel"><option value="60">دقيقة</option><option value="120" selected>دقيقتين</option><option value="180">3 دقائق</option><option value="300">5 دقائق</option></select>
 <button class="bigbtn btn-primary" id="createRoom" style="margin-top:12px">إنشاء غرفة</button></div>
 <div class="glass"><h2>الانضمام لغرفة</h2><p class="hint">حط الرمز اللي بعته صاحب الغرفة</p>
-<label>رمز الغرفة</label><input type="text" id="joinCode" placeholder="ABC123" maxlength="6" style="direction:ltr;text-align:center;letter-spacing:4px;text-transform:uppercase">
+<label>رمز الغرفة</label><input type="text" id="joinCode" placeholder="ABC123" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" style="direction:ltr;text-align:center;letter-spacing:4px;text-transform:uppercase">
 <button class="bigbtn btn-primary" id="joinRoom" style="margin-top:12px">انضمام</button></div>
 <p class="hint" id="onlineErr" style="text-align:center;color:#e53888;font-weight:900"></p>
 </div></section>
@@ -233,7 +233,7 @@ const b=cards.findIndex(c=>c.booster);
 $('resultText').textContent='البوستر هو '+players[cards[b].owner]+'! والباقي كلهم كان معهم «'+word+'».';};
 function backSetup(){show('setup');$('subtitle').textContent='كل اللاعبين نفس الشيء، إلا بوستر واحد ما عنده كلمة وبيمثل إنه عارف';renderSetup();}
 $('newGame1').onclick=backSetup;$('newGame2').onclick=()=>{backSetup();};
-</script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script src="online.js"></script>
+</script><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>if(!window.Peer)document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script><script src="online.js?v=20261231b"></script>
 <script>
 // PWA install (Android): show a real install button when Chrome offers it,
 // with a manual-menu hint on Android if the prompt is not available yet.
