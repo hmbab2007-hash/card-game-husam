@@ -8,7 +8,8 @@ let peer=null,myId=null,myName='',isHost=false,roomCode='',duration=120;
 let conns={};           // host: peerId -> data conn
 let hostConn=null;      // guest: conn to host
 let players=[];         // [{id,name,host}]
-let phase='lobby';      // lobby|pick|discuss|vote|result
+let phase='lobby';      // lobby|pick|discuss|investigate|vote|result
+// التحقيق آخر اللعبة: نقاش مفتوح طول الوقت أولًا، وبس يخلص الوقت بيبدأ التحقيق بالأدوار، وبعده التصويت. ما في كشف/تصويت بأول اللعبة.
 let taken={};           // cardIndex -> playerId
 let myCard=null;        // {booster,word} private
 let seenReady=new Set();
@@ -59,7 +60,7 @@ async function ensureMic(){
   catch(e){$('micHint').textContent='المايك مش مسموح، فعّله من إعدادات المتصفح عشان تحكوا';return false;}
 }
 function micAllowed(){
-  if(phase!=='discuss')return true; // الانتظار/التصويت/النتيجة: الكل يحكي
+  if(phase!=='investigate')return true; // النقاش/الانتظار/التصويت/النتيجة: الكل يحكي
   const inv=players[invTurn],tgt=players[(invTurn+1)%players.length];
   return !!inv&&!!tgt&&(myId===inv.id||myId===tgt.id); // التحقيق: المحقق ومن يحقق معه بس
 }
@@ -183,16 +184,16 @@ function handleHostMsg(from,m){
   }
   if(m.t==='seen'&&phase==='pick'){
     seenReady.add(from);
-    if(seenReady.size>=3){phase='discuss';invTurn=0;endsAt=Date.now()+duration*1000;startTimer();}
+    if(seenReady.size>=3){phase='discuss';invTurn=0;endsAt=Date.now()+duration*1000;startTimer();} // نقاش مفتوح أولًا، التحقيق بعد ما يخلص الوقت
     broadcast();return;
   }
-  if(m.t==='endInv'&&phase==='discuss'){
+  if(m.t==='endInv'&&phase==='investigate'){
     if(!players[invTurn]||players[invTurn].id!==from)return; // بس المحقق ينهي تحقيقه
     invTurn++;
     if(invTurn>=players.length){phase='vote';}
     broadcast();return;
   }
-  if(m.t==='endDiscuss'&&from===myId&&phase==='discuss'){phase='vote';broadcast();return;}
+  if(m.t==='endDiscuss'&&from===myId&&phase==='discuss'){phase='investigate';invTurn=0;broadcast();return;} // نهاية النقاش = بداية التحقيق، مش تصويت
   if(m.t==='vote'&&phase==='vote'){
     if(m.target===from||!players.find(p=>p.id===m.target))return;
     votes[from]=m.target;
@@ -215,7 +216,7 @@ function startTimer(){
   timerInt=setInterval(()=>{
     if(phase!=='discuss'){clearInterval(timerInt);return;}
     renderTimer();
-    if(isHost&&Date.now()>=endsAt){clearInterval(timerInt);phase='vote';broadcast();}
+    if(isHost&&Date.now()>=endsAt){clearInterval(timerInt);phase='investigate';invTurn=0;broadcast();} // خلص الوقت: هسا التحقيق
   },250);
 }
 function renderTimer(){
@@ -313,17 +314,20 @@ function renderRoom(){
     const sb=$('seenBtn');if(sb)sb.onclick=()=>sendHost({t:'seen'});
   }
   else if(phase==='discuss'){
+    box.innerHTML='<h2 style="text-align:center">النقاش</h2><p class="hint" style="text-align:center">احكوا كلكم بالمايك عن الإشي بدون ما تقولوا اسمه<br>التحقيق بالدور بيجي آخر الوقت، وبعده التصويت</p><div class="timerBig" id="timerBig">--:--</div>'
+      +(isHost?'<button class="glassbtn" id="endDiscuss" style="width:100%;margin-top:8px">خلصنا نقاش، للتحقيق</button>':'');
+    renderTimer();
+    const b=$('endDiscuss');if(b)b.onclick=()=>sendHost({t:'endDiscuss'});
+  }
+  else if(phase==='investigate'){
     const inv=players[invTurn],tgt=players[(invTurn+1)%players.length];
     const iAmInv=!!inv&&inv.id===myId;
     box.innerHTML='<h2 style="text-align:center">التحقيق بالدور</h2><p class="hint" style="text-align:center">'
       +(inv&&tgt?esc(inv.name)+' بيحقق مع '+esc(tgt.name):'')+'<br>'
       +(micAllowed()?'المايك مفتوح إلكم انتو الاثنين بس':'المايك مسكّر عندك، اسمع بس لحد ما يجي دورك')
-      +'<br>احكوا عن الإشي بدون ما تقولوا اسمه</p><div class="timerBig" id="timerBig">--:--</div>'
-      +(iAmInv?'<button class="bigbtn btn-primary" id="endInv" style="width:100%">خلص تحقيق</button>':'')
-      +(isHost?'<button class="glassbtn" id="endDiscuss" style="width:100%;margin-top:8px">خلصنا، للتصويت</button>':'');
-    renderTimer();
+      +'<br>احكوا عن الإشي بدون ما تقولوا اسمه</p>'
+      +(iAmInv?'<button class="bigbtn btn-primary" id="endInv" style="width:100%">خلص تحقيق</button>':'<p class="hint" style="text-align:center">بعد ما تخلص التحقيقات بيجي التصويت</p>');
     const ei=$('endInv');if(ei)ei.onclick=()=>sendHost({t:'endInv'});
-    const b=$('endDiscuss');if(b)b.onclick=()=>sendHost({t:'endDiscuss'});
   }
   else if(phase==='vote'){
     const vc=isHost?Object.keys(votes).length:voteCount;

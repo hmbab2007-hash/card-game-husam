@@ -1,6 +1,6 @@
 // Service worker for لعبة البوستر PWA installability + basic offline shell.
 // Network-first so online mode and updates are never served stale.
-const CACHE = 'booster-game-v3';
+const CACHE = 'booster-game-v4';
 const SHELL = ['/', '/index.html', '/online.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
